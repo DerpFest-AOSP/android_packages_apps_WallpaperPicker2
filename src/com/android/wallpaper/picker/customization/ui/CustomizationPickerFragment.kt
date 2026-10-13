@@ -33,6 +33,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toolbar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
@@ -1010,6 +1011,15 @@ class CustomizationPickerFragment :
             )
         }
 
+        centerLabelSmoothly(
+            previewPager.requireViewById(R.id.lock_preview_label_container),
+            previewPager.requireViewById(R.id.lock_preview_label),
+        )
+        centerLabelSmoothly(
+            previewPager.requireViewById(R.id.home_preview_label_container),
+            previewPager.requireViewById(R.id.home_preview_label),
+        )
+
         return PreviewPagerViews(
             previewPager = previewPager,
             lockPreviewLabel = previewPager.requireViewById(R.id.lock_preview_label),
@@ -1362,6 +1372,20 @@ class CustomizationPickerFragment :
             viewModel = customizationPickerViewModel,
             lifecycleOwner = viewLifecycleOwner,
         )
+    }
+
+    /**
+     * Keeps [label] at the exact center of [container] while the previews resize. Centered text is
+     * floored to whole pixels, so following the rounded preview bounds made it jitter sideways.
+     */
+    private fun centerLabelSmoothly(container: View, label: TextView) {
+        label.paint.isSubpixelText = true
+        val listener =
+            View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                label.translationX = (container.width - label.width) / 2f - label.left
+            }
+        container.addOnLayoutChangeListener(listener)
+        label.addOnLayoutChangeListener(listener)
     }
 
     /**
