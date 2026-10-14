@@ -20,8 +20,9 @@ import android.content.Context
 import android.os.Build
 import android.util.AttributeSet
 import android.view.RoundedCorner.POSITION_TOP_LEFT
-import android.view.ViewTreeObserver
+import android.view.SurfaceView
 import androidx.cardview.widget.CardView
+import androidx.core.view.children
 import com.android.wallpaper.R
 
 /**
@@ -32,42 +33,26 @@ import com.android.wallpaper.R
 class DeviceRadiusPreviewCardView(context: Context, attrs: AttributeSet?) :
     CardView(context, attrs) {
 
-    private var fullCornerRadius: Float = 0f
-    private var screenHeight: Int = 0
-
     // in the event that the corner radius can't be determined, this value is used a fallback
     // this seems to be the case with unfolded screens failing to get the screen corner radius
     private val cornerRadiusFallback =
         resources.getDimensionPixelSize(R.dimen.preview_corner_radius)
 
-    init {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            viewTreeObserver.addOnPreDrawListener(
-                object : ViewTreeObserver.OnPreDrawListener {
-                    override fun onPreDraw(): Boolean {
-                        viewTreeObserver.removeOnPreDrawListener(this)
-
-                        val insets = rootWindowInsets ?: return true
-                        val roundedCorners = insets.getRoundedCorner(POSITION_TOP_LEFT)
-
-                        fullCornerRadius =
-                            roundedCorners?.radius?.toFloat() ?: cornerRadiusFallback.toFloat()
-                        screenHeight = context.resources.displayMetrics.heightPixels
-
-                        requestLayout() // Re-measure with new radius
-                        return true
-                    }
-                }
-            )
-        }
-    }
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && screenHeight != 0) {
-            val scale = measuredHeight.toFloat() / screenHeight.toFloat()
-            radius = fullCornerRadius * scale
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val fullCornerRadius =
+                display?.getRoundedCorner(POSITION_TOP_LEFT)?.radius?.toFloat()
+                    ?: cornerRadiusFallback.toFloat()
+            val screenHeight = context.resources.displayMetrics.heightPixels
+            radius = fullCornerRadius * measuredHeight / screenHeight
         }
+    }
+
+    override fun setRadius(radius: Float) {
+        super.setRadius(radius)
+        // Surfaces aren't clipped by the card outline
+        children.filterIsInstance<SurfaceView>().forEach { it.cornerRadius = radius }
     }
 }
