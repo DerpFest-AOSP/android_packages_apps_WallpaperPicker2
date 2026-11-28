@@ -155,6 +155,9 @@ class CustomizationPickerFragment :
     private val startForResult =
         this.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
 
+    /** Side-by-side mode sizes the header via the motion scene, not [updateHeaderHeightConstraints]. */
+    private var isSideBySide = false
+
     private var isEmbedded = false
 
     private val isDesktopUi by lazy {
@@ -243,6 +246,8 @@ class CustomizationPickerFragment :
     ): View {
         isMotionContainerInitialized = false
         isEmbedded = isActivityEmbedded()
+        // Don't split again inside a pane that is already beside another activity.
+        isSideBySide = resources.getBoolean(R.bool.is_picker_side_by_side) && !isEmbedded
 
         // For desktop UI, use fragment_customization_picker2_desktop layout to make the whole page
         // scrollable, unlike mobile devices where only the bottom area scroll.
@@ -252,6 +257,8 @@ class CustomizationPickerFragment :
         val layoutResId =
             if (isDesktopUi) {
                 R.layout.fragment_customization_picker2_desktop
+            } else if (isSideBySide) {
+                R.layout.fragment_customization_picker2_land
             } else {
                 R.layout.fragment_customization_picker2
             }
@@ -331,8 +338,16 @@ class CustomizationPickerFragment :
                 customizationFloatingSheetContainer = customizationFloatingSheetContainer,
                 navBarHeight = insets.bottom,
             )
+            if (isSideBySide) {
+                val horizontalInsets =
+                    windowInsets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() or
+                            WindowInsetsCompat.Type.displayCutout()
+                    )
+                view.setPadding(horizontalInsets.left, view.paddingTop, horizontalInsets.right, 0)
+            }
 
-            if (isMotionContainerInitialized && !isDesktopUi) {
+            if (isMotionContainerInitialized && !isDesktopUi && !isSideBySide) {
                 // Reconfigure motion container constraints if already initialized, to adjust
                 // for new insets (doing it only after it's initialized to avoid jumping if
                 // insets first arrive before the first initialization)
@@ -431,7 +446,7 @@ class CustomizationPickerFragment :
                 if (this@CustomizationPickerFragment.view == null) return@post
                 // Post to wait for the essential view dimensions to be obtained, to further
                 // calculate the motion scene dimensions.
-                if (!isDesktopUi) {
+                if (!isDesktopUi && !isSideBySide) {
                     val entry: WallpaperPickerEntry =
                         view.requireViewById(R.id.wallpaper_picker_entry)
                     val updateConstraints = {

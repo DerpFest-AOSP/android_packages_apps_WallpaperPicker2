@@ -89,7 +89,6 @@ class CustomizationPickerActivity :
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enforcePortraitForHandheldAndFoldedDisplay()
 
         DailyLoggingAlarmScheduler.setAlarm(applicationContext)
 
@@ -277,16 +276,6 @@ class CustomizationPickerActivity :
         window.statusBarColor = Color.TRANSPARENT
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
             !resources.configuration.isNightModeActive
-    }
-
-    private fun enforcePortraitForHandheldAndFoldedDisplay() {
-        val wantedOrientation =
-            if (displayUtils.isLargeScreenOrUnfoldedDisplay(this))
-                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        if (requestedOrientation != wantedOrientation) {
-            requestedOrientation = wantedOrientation
-        }
     }
 
     companion object {
