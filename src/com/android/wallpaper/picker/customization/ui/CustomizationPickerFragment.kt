@@ -968,8 +968,8 @@ class CustomizationPickerFragment :
         )
 
         // The navButton (close button) should be visible on a customization option screen.
-        // When on the main screen, the nav button (back button) is hidden for large screen devices
-        // with multi-pane layouts.
+        // When on the main screen, the nav button (back button) is hidden when the activity
+        // is embedded in two-pane mode inside Settings.
         viewLifecycleOwner.lifecycleScope.launch {
             customizationPickerViewModel.customizationOptionsViewModel.selectedOption.collect {
                 selectedOption ->
@@ -977,8 +977,7 @@ class CustomizationPickerFragment :
                     if (selectedOption != null) {
                         true
                     } else {
-                        !(multiPanesChecker.isMultiPanesEnabled(requireContext()) &&
-                            displayUtils.isLargeScreenOrUnfoldedDisplay(requireContext()))
+                        !isActivityEmbedded()
                     }
             }
         }
