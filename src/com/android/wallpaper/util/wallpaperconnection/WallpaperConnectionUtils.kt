@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @ActivityRetainedScoped
 class WallpaperConnectionUtils
@@ -214,19 +215,20 @@ constructor(
         }
     }
 
-    suspend fun disconnectAll() {
-        if (debug) Log.d(TAG, "${toHex(this)}: disconnectAll()")
-        surfaceControlMap.keys.map { key ->
-            mutex.withLock {
-                surfaceControlMap[key]?.let { surfaceControls ->
-                    surfaceControls.forEach { it.release() }
-                    surfaceControls.clear()
+    suspend fun disconnectAll() =
+        withContext(bgDispatcher) {
+            if (debug) Log.d(TAG, "${toHex(this@WallpaperConnectionUtils)}: disconnectAll()")
+            surfaceControlMap.keys.map { key ->
+                mutex.withLock {
+                    surfaceControlMap[key]?.let { surfaceControls ->
+                        surfaceControls.forEach { it.release() }
+                        surfaceControls.clear()
+                    }
                 }
             }
+            surfaceControlMap.clear()
+            disconnectAllServices()
         }
-        surfaceControlMap.clear()
-        disconnectAllServices()
-    }
 
     /**
      * Awaits a connection and returns null if binding the wallpaper service or creating its engine
@@ -308,15 +310,18 @@ constructor(
      * clear the surface controls yet, because we will need them to render the live wallpapers again
      * when switching from static to live wallpapers again.
      */
-    suspend fun disconnectAllServices() {
-        if (debug) Log.d(TAG, "${toHex(this)}: disconnectAllServices()")
-        wallpaperConnectionMap.keys.map { key ->
-            mutex.withLock { wallpaperConnectionMap.remove(key)?.awaitOrNull()?.disconnect(context) }
-        }
+    suspend fun disconnectAllServices() =
+        withContext(bgDispatcher) {
+            if (debug) Log.d(TAG, "${toHex(this@WallpaperConnectionUtils)}: disconnectAllServices()")
+            wallpaperConnectionMap.keys.map { key ->
+                mutex.withLock {
+                    wallpaperConnectionMap.remove(key)?.awaitOrNull()?.disconnect(context)
+                }
+            }
 
-        creativeWallpaperConfigPreviewUriMap.clear()
-        latestConnectionMap.clear()
-    }
+            creativeWallpaperConfigPreviewUriMap.clear()
+            latestConnectionMap.clear()
+        }
 
     suspend fun dispatchTouchEvent(
         wallpaperModel: LiveWallpaperModel,
@@ -380,9 +385,12 @@ constructor(
             )
         latestConnectionMap[serviceKey]?.awaitOrNull()?.engineConnection?.get()?.engine?.let {
             try {
-                return it.javaClass
-                    .getMethod("onApplyWallpaper", Int::class.javaPrimitiveType)
-                    .invoke(it, destination.toSetWallpaperFlags()) as WallpaperDescription?
+                // Offload the blocking IPC call to the background dispatcher
+                return withContext(bgDispatcher) {
+                    it.javaClass
+                        .getMethod("onApplyWallpaper", Int::class.javaPrimitiveType)
+                        .invoke(it, destination.toSetWallpaperFlags()) as WallpaperDescription?
+                }
             } catch (e: RemoteException) {
                 // We catch this explicitly because it means that the method is defined, but the
                 // bound object is dead.
